@@ -4,6 +4,7 @@ import android.app.Application
 import android.location.LocationManager
 import com.mapbox.annotation.MapboxExperimental
 import com.mapbox.common.location.Location
+import com.mapbox.dash.cluster.ClusterSatelliteMode
 import com.mapbox.dash.cluster.ClusterUiMode
 import com.mapbox.dash.cluster.cluster
 import com.mapbox.dash.cluster.mapStyle
@@ -250,6 +251,7 @@ class ShowcaseApp : Application() {
                 }
 
                 uiMode = ClusterUiMode.FollowActivity(MainActivity::class)
+                satelliteMode = ClusterSatelliteMode.FollowActivity(MainActivity::class)
             }
         }
 

@@ -689,10 +689,10 @@ class MainActivity : DrawerActivity() {
                 },
             )
             MenuButton(
-                text = "CLOSE SEARCH",
+                text = "CLOSE CURRENT SCREEN",
                 onClick = {
                     closeDrawers()
-                    presenter.closeSearch()
+                    presenter.closeCurrentScreen()
                 },
             )
             MenuButton(
@@ -1231,13 +1231,7 @@ class MainActivity : DrawerActivity() {
             MenuDropDown(
                 options = listOf(MapStyleMode.MODE_3D, MapStyleMode.MODE_2D, MapStyleMode.SATELLITE),
                 initial = MapStyleMode.MODE_3D,
-                onValueChange = { mode ->
-                    Dash.applyUpdate {
-                        ui {
-                            mapStyleMode = mode
-                        }
-                    }
-                },
+                onValueChange = { presenter.setMapStyleMode(it) },
                 label = "MapStyle mode",
             )
             MenuDropDown(
