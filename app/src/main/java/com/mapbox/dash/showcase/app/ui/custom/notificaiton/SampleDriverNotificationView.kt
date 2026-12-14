@@ -82,9 +82,10 @@ fun SampleDriverNotificationView(
                 ),
                 ThemesR.drawable.ic_navux_driver_notification_faster_route_available,
                 TextR.string.dash_driver_notification_show,
-                { uiState.onAcceptClick(notification) },
+                { uiState.onAccept(notification, it) },
                 TextR.string.dash_driver_notification_faster_route_decline,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
+                acceptOnTimeout = uiState.acceptOnTimeout,
             )
         }
 
@@ -102,7 +103,7 @@ fun SampleDriverNotificationView(
                 TextR.string.dash_driver_notification_show,
                 null,
                 TextR.string.dash_driver_notification_dismiss,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
             )
         }
 
@@ -154,7 +155,7 @@ fun SampleDriverNotificationView(
                     0,
                     null,
                     TextR.string.dash_driver_notification_dismiss,
-                    { uiState.onDismissClick(notification) },
+                    { uiState.onDecline(notification, it) },
                 )
             }
         }
@@ -171,7 +172,7 @@ fun SampleDriverNotificationView(
                 0,
                 null,
                 TextR.string.dash_driver_notification_dismiss,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
             )
         }
 
@@ -190,7 +191,7 @@ fun SampleDriverNotificationView(
                 0,
                 null,
                 TextR.string.dash_driver_notification_dismiss,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
                 notification.timeToDismiss,
             )
         }
@@ -229,9 +230,10 @@ fun SampleDriverNotificationView(
                 resources.third,
                 resources.first,
                 TextR.string.dash_driver_notification_show,
-                { uiState.onAcceptClick(notification) },
+                { uiState.onAccept(notification, it) },
                 TextR.string.dash_driver_notification_dismiss,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
+                acceptOnTimeout = uiState.acceptOnTimeout,
             )
         }
         is EvChargingStationBusy -> {
@@ -241,9 +243,9 @@ fun SampleDriverNotificationView(
                 context.getString(TextR.string.dash_driver_notification_busy_station_title),
                 ThemesR.drawable.ic_navux_driver_notification_ev_charging_station_busy,
                 TextR.string.dash_driver_notification_show,
-                { uiState.onAcceptClick(notification) },
+                { uiState.onAccept(notification, it) },
                 TextR.string.dash_driver_notification_dismiss,
-                { uiState.onDismissClick(notification) },
+                { uiState.onDecline(notification, it) },
             )
         }
 
@@ -258,10 +260,11 @@ private fun DriverNotificationView(
     description: String?,
     @DrawableRes iconId: Int,
     @StringRes acceptButtonText: Int,
-    onAcceptClick: (() -> Unit)? = {},
+    onAccept: ((isExplicit: Boolean) -> Unit)? = {},
     @StringRes dismissButtonText: Int,
-    onDismissClick: (() -> Unit)? = {},
+    onDecline: ((isExplicit: Boolean) -> Unit)? = {},
     timeToDismiss: Duration? = null,
+    acceptOnTimeout: Boolean = false,
 ) {
 
     val defaultPadding = dimensionResource(DNR.dimen.driver_notification_view_padding)
@@ -280,10 +283,11 @@ private fun DriverNotificationView(
 
         DriverNotificationButtonsContainer(
             acceptButtonText,
-            onAcceptClick,
+            onAccept,
             dismissButtonText,
-            onDismissClick,
+            onDecline,
             timeToDismiss,
+            acceptOnTimeout,
         )
     }
 }
@@ -331,52 +335,53 @@ private fun DriverNotificationDescription(
 @Composable
 private fun DriverNotificationButtonsContainer(
     @StringRes acceptButtonText: Int,
-    onAcceptClick: (() -> Unit)? = {},
+    onAccept: ((isExplicit: Boolean) -> Unit)? = {},
     @StringRes dismissButtonText: Int,
-    onDismissClick: (() -> Unit)? = {},
+    onDecline: ((isExplicit: Boolean) -> Unit)? = {},
     timeToDismiss: Duration? = null,
+    acceptOnTimeout: Boolean = false,
 ) {
+
+    val onTimeout = if (acceptOnTimeout) onAccept else onDecline
+    val animationStarted = remember { mutableStateOf(false) }
+    val progress by animateFloatAsState(
+        targetValue = if (animationStarted.value) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = (timeToDismiss ?: 15000.milliseconds).toInt(DurationUnit.MILLISECONDS),
+            easing = LinearEasing,
+        ),
+    ) {
+        if (it == 1f) {
+            onTimeout?.invoke(false)
+        }
+    }
+    LaunchedEffect(Unit) {
+        animationStarted.value = onTimeout != null
+    }
 
     Column(
         modifier = Modifier,
         verticalArrangement = Arrangement.spacedBy(dimensionResource(DNR.dimen.driver_notification_view_padding)),
     ) {
 
-        if (onAcceptClick != null) {
+        if (onAccept != null) {
             DriverNotificationButton(
                 textColor = SampleColors.textPrimary,
                 backgroundColor = SampleColors.primary,
                 actionButtonText = acceptButtonText,
-                onActionButtonClick = onAcceptClick,
+                onActionButtonClick = { onAccept(true) },
+                progress = progress.takeIf { acceptOnTimeout } ?: 0f,
             )
         }
 
-        if (onDismissClick != null) {
-
-            val animationStarted = remember { mutableStateOf(false) }
-            val progress by animateFloatAsState(
-                targetValue = if (animationStarted.value) 1f else 0f,
-                animationSpec = tween(
-                    durationMillis = (timeToDismiss ?: 15000.milliseconds).toInt(DurationUnit.MILLISECONDS),
-                    easing = LinearEasing,
-                ),
-            ) {
-                if (it == 1f) {
-                    onDismissClick()
-                }
-            }
-
+        if (onDecline != null) {
             DriverNotificationButton(
                 textColor = SampleColors.primary,
                 backgroundColor = SampleColors.primary.copy(alpha = 0.5f),
                 actionButtonText = dismissButtonText,
-                onActionButtonClick = onDismissClick,
-                progress = progress,
+                onActionButtonClick = { onDecline(true) },
+                progress = progress.takeIf { !acceptOnTimeout } ?: 0f,
             )
-
-            LaunchedEffect(Unit) {
-                animationStarted.value = true
-            }
         }
     }
 }
